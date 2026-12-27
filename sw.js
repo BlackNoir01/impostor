@@ -1,4 +1,4 @@
-const cacheName='impostor-v1.1-2'
+const cacheName='impostor-v1.1-3'
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.add(new Request(self.registration.scope,{cache:'reload'}))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('impostor-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{

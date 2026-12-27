@@ -74,6 +74,8 @@ main,dialog[open],.mini{animation:enter .24s ease-out}
 #list::-webkit-scrollbar{display:none}
 .flag{display:grid;place-items:center;width:46px;padding:0;color:#ffc3cd;border-color:#ff9cab66;background:#ff738019}
 .flag svg{width:23px}
+#fullscreen{display:grid;place-items:center;width:46px;padding:0;margin-left:auto;border-radius:50%}
+#fullscreen svg{width:22px}
 #finish{padding:22px}
 #finish p{margin:10px 0 20px}
 #finish .row button{flex:1}
@@ -202,10 +204,45 @@ const art='<div class="art">'+face(2)+face(0)+face(3)+'</div>'
 let players=[],themes=[],count=1,hint=true,minutes=3,secret,clue,spies,turn,votes,timer,deadline,left,paused
 const used=new Set(),pick=a=>a[Math.floor(Math.random()*a.length)]
 const btn=(label,action,extra='')=>`<button class="primary" onclick="${action}" ${extra}>${label}</button>`
+function pulse(pattern){
+ if(!document.hidden&&navigator.vibrate)navigator.vibrate(pattern)
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button,input[type=checkbox]')
+ if(button&&button.id!=='card'&&!button.disabled)pulse(button.matches('.primary,.punch')?16:8)
+},true)
+function syncFullscreen(){
+ const button=$('#fullscreen')
+ if(!button)return
+ const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
+ button.title=active?'Salir de pantalla completa':'Pantalla completa'
+ button.setAttribute('aria-label',button.title)
+ const path=active?'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6'
+ button.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
+}
+document.addEventListener('fullscreenchange',syncFullscreen)
+document.addEventListener('webkitfullscreenchange',syncFullscreen)
+function addFullscreen(){
+ if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)return
+ const button=document.createElement('button')
+ button.id='fullscreen'
+ button.onclick=async()=>{
+ try{
+ const root=document.documentElement
+ if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+ else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+ }catch{alert('El navegador no permitió cambiar la pantalla completa.')}
+ }
+ const header=main.querySelector('header')
+ if(header)header.lastElementChild.before(button)
+ else main.prepend(button)
+ syncFullscreen()
+}
 function page(html){
  clearInterval(timer)
  main.className=''
  main.innerHTML=html
+ addFullscreen()
  queueMicrotask(showUpdate)
  main.getAnimations().forEach(a=>{a.cancel();a.play()})
  scrollTo(0,0)
@@ -360,7 +397,7 @@ function pass(){
  <div id="next"><p>Mantén para ver. Suelta para ocultar.</p>${btn('Continuar','turn++;pass()')}</div>`)
  main.className='play'
  const card=$('#card'),gate=$('#gate'),role=$('#role'),next=$('#next')
- let pointer=null,start,seen=false
+ let pointer=null,start,seen=false,feedback=0
  function lift(distance){
  const height=card.clientHeight
  const dy=Math.min(height,Math.max(0,distance))
@@ -376,10 +413,15 @@ function pass(){
  role.classList.toggle('spy',spy)
  role.innerHTML=`<span>${spy?hint?'Tu pista':'Improvisa':'Palabra secreta'}</span><strong>${spy?hint?clue:'Sin pista':secret}</strong><b>${spy?'Eres impostor':'Eres del grupo'}</b>`
  }
- if(dy>=height-role.firstElementChild.offsetTop)seen=true
+ if(dy>=height-role.firstElementChild.offsetTop){
+ seen=true
+ if(feedback<2){pulse(22);feedback=2}
+ }else if(dy>=32&&!feedback){pulse(8);feedback=1}
  }
  function close(immediate=false){
  pointer=null
+ if(feedback&&!immediate)pulse(10)
+ feedback=0
  gate.classList.toggle('dragging',immediate)
  gate.style.transform=''
  next.classList.toggle('ready',seen)
@@ -465,6 +507,7 @@ function reveal(n){
  stage('Voto confirmado',`<h1>${names(votes)}</h1><button class="punch" style="--c:${colors[n]}" onclick="reveal(${n-1})">${face(n)}<h1>${n}</h1>Toca para revelar</button><button onclick="result()">Saltar animación</button>`)
 }
 function result(){
+ pulse([30,55,45])
  let win=[...spies].every(i=>votes.has(i))
  const winners=players.map((_,i)=>i).filter(i=>spies.has(i)!==win)
  const particles=Array.from({length:42},(_,i)=>`<i style="--x:${i*37%100}%;--y:${(i*19+i*i*7)%101}%;--angle:${i*47%150-75}deg;--delay:-${i%13/10}s"></i>`).join('')
